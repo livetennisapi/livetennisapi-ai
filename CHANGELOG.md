@@ -3,6 +3,11 @@
 All notable changes are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.2] (2026-12-11)
+
+### Changed
+- Reworded the doc comments and README lines that describe the charting methods. No code changes.
+
 ## [1.3.1] (2026-10-26)
 
 ### Changed
