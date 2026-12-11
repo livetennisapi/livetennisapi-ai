@@ -16,6 +16,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   `@ai-sdk/provider-utils` dropped a record's value schema when converting a zod 4 schema, and
   5.0.70 keeps it. The peer range for users is unchanged.
 
+## [1.3.2] (2026-12-11)
+
+### Changed
+- Reworded the doc comments and README lines that describe the charting methods. No code changes.
+
 ## [1.3.1] (2026-10-26)
 
 ### Changed
