@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.3] (2026-12-18)
+
 ### Changed
 - `zod` moves from 3.25.76 to 4.6.7. There is no 3.x release that fixes GHSA-mrhx-c7xc-m3w5, so
   this is the major bump. In `src/tools.ts` every `z.record(value)` is now `z.record(z.string(), value)`,
