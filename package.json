@@ -77,15 +77,15 @@
     "prepare": "npm run build"
   },
   "dependencies": {
-    "livetennisapi": "^1.10.3",
+    "livetennisapi": "^1.10.4",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "ai": "^7.1.4"
+    "ai": "^7.1.14"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "ai": "^7.1.4",
+    "ai": "^7.1.14",
     "esbuild": "^0.28.2",
     "tsup": "^9.0.0",
     "typescript": "^6.0.0"
