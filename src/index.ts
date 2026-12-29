@@ -137,16 +137,16 @@ export const getArchiveCareer = (o: LiveTennisToolOptions = {}) => defineGetArch
 /** All-time head-to-head across the archive and our own matches. Requires BASIC or any History plan. */
 export const getH2H = (o: LiveTennisToolOptions = {}) => defineGetH2H(createContext(o));
 
-/** Timeline of events for a match. Requires the PRO plan. */
+/** Timeline of events for a match. Requires the ULTRA plan. */
 export const getMatchEvents = (o: LiveTennisToolOptions = {}) => defineGetMatchEvents(createContext(o));
 
-/** Match-winner market prices. Requires the PRO plan. */
+/** Match-winner market prices. Requires the ULTRA plan. */
 export const getMatchOdds = (o: LiveTennisToolOptions = {}) => defineGetMatchOdds(createContext(o));
 
-/** The full published ranking table for one system. Requires the PRO plan. */
+/** The full published ranking table for one system. Requires the ULTRA plan. */
 export const getRankings = (o: LiveTennisToolOptions = {}) => defineGetRankings(createContext(o));
 
-/** One player's W/L record and splits over our own matches (2023 onward). Requires the PRO plan; serve_return needs ULTRA. */
+/** One player's W/L record and splits over our own matches (2023 onward). Requires the ULTRA plan. */
 export const playerStats = (o: LiveTennisToolOptions = {}) => definePlayerStats(createContext(o));
 
 /** Model analysis for a match. Requires the ULTRA plan. */

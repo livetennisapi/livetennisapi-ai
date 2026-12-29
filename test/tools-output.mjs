@@ -15,7 +15,7 @@
  * rejected key and a MISSING key are deliberately not exceptions — they are
  * returned values carrying `ok: false` and an actionable message. If any of them
  * ever became a throw, a model mid-conversation would lose the upgrade path and
- * the user would see a crash instead of "you need the PRO plan". So every tool
+ * the user would see a crash instead of "you need the ULTRA plan". So every tool
  * is driven twice: once with no key at all, and once against a stub upstream.
  *
  * Run: node test/tools-output.mjs        (no credentials, no network)
