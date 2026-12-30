@@ -5,6 +5,26 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.4] (2026-12-30)
+
+### Changed
+- `get_match_events`, `get_match_odds`, `get_rankings` and `player_stats` need the ULTRA plan. The
+  Live Tennis API moved five features from PRO to ULTRA on 30 December 2026. They are match events,
+  market prices, the rankings listing, player records and bulk history packages. A Pro subscription that was active
+  when the change took effect keeps these while it runs. The tool descriptions, the README table and the
+  market on `get_match` now say ULTRA. The 25 tool names, parameters and result shapes are the same.
+- The plan list in the upgrade message and in `check_api_status` describes PRO as the BASIC data
+  with 10,000 calls a day and 300 a minute.
+- The README no longer names BASIC for an always-on dashboard. Live scores pushed to a site or app
+  belong on ULTRA.
+
+### Fixed
+- A refused call names the plan the API's answer names, from `upgrade_tier` in the 403 body. It
+  used the client's own path table, which still put these four tools on PRO. When the body names no
+  plan, the message says "a higher plan".
+- Without `GET /usage`, `check_api_status` probes what the key can read. A PRO key now reads the same
+  data as BASIC, so the BASIC answer now says that PRO looks the same to this check.
+
 ## [1.3.3] (2026-12-18)
 
 ### Changed

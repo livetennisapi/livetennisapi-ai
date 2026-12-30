@@ -185,10 +185,39 @@ await check('unknown match id (404)', tools.get_match, { match_id: 999999 }, (r)
   ...has(r, /No data found/, 'not found'),
 ]);
 
-reply = () => ({ status: 403, body: { error: 'upgrade_required' } });
-await check('plan gate (403)', tools.get_match_analysis, { match_id: 1 }, (r) => [
+reply = () => ({ status: 403, body: { error: 'upgrade_required', upgrade_tier: 'ultra' } });
+await check('plan gate (403) naming ULTRA', tools.get_match_analysis, { match_id: 1 }, (r) => [
   ...isOk(r, false),
-  ...has(r, /ULTRA plan/, 'the required plan'),
+  ...has(r, /requires the ULTRA plan/, 'the plan the body names'),
+]);
+
+reply = () => ({ status: 403, body: { error: 'upgrade_required' } });
+await check('plan gate (403) naming no plan', tools.get_match_analysis, { match_id: 1 }, (r) => [
+  ...isOk(r, false),
+  ...has(r, /requires a higher plan/, 'the neutral wording'),
+  ...lacks(r, /requires the (FREE|BASIC|PRO|ULTRA) plan/, 'a plan guessed from the path'),
+]);
+
+// The SDK's own path table still says PRO for these paths in 1.10.4. Only the body counts.
+for (const [name, args] of [['get_match_events', { match_id: 1 }], ['get_match_odds', { match_id: 1 }], ['get_rankings', { system: 'atp' }]]) {
+  reply = () => ({ status: 403, body: { error: 'upgrade_required', upgrade_tier: 'ULTRA' } });
+  await check(`${name} plan gate (403) naming ULTRA`, tools[name], args, (r) => [
+    ...isOk(r, false),
+    ...has(r, /requires the ULTRA plan/, 'ULTRA'),
+    ...lacks(r, /requires the PRO plan/, 'PRO'),
+  ]);
+  reply = () => ({ status: 403, body: { error: 'upgrade_required' } });
+  await check(`${name} plan gate (403) naming no plan`, tools[name], args, (r) => [
+    ...isOk(r, false),
+    ...has(r, /requires a higher plan/, 'the neutral wording'),
+    ...lacks(r, /requires the PRO plan/, 'PRO'),
+  ]);
+}
+
+reply = () => ({ status: 403, body: { error: 'upgrade_required', upgrade_tier: 'platinum' } });
+await check('plan gate (403) naming an unknown plan', tools.get_match_events, { match_id: 1 }, (r) => [
+  ...isOk(r, false),
+  ...has(r, /requires a higher plan/, 'the neutral wording'),
 ]);
 
 reply = () => ({ status: 401, body: { error: 'unauthorized' } });
@@ -307,6 +336,38 @@ await check('check_api_status, FREE key without /usage', tools.check_api_status,
   ...(r.tier === 'FREE' ? [] : [`tier should be FREE, got ${r.tier}`]),
 ]);
 
+// A server without /usage: history answers, match events refuse. PRO now reads the BASIC data.
+const HISTORY_PAGE = { status: 200, body: { data: [{ id: 7 }], meta: { limit: 1, offset: 0, count: 1 } } };
+reply = (path) =>
+  path.includes('/health')
+    ? HEALTH
+    : path.endsWith('/usage')
+      ? { status: 404, body: { error: 'not_found' } }
+      : path.includes('/events') || path.includes('/analysis')
+        ? { status: 403, body: { error: 'upgrade_required', upgrade_tier: 'ultra' } }
+        : HISTORY_PAGE;
+await check('check_api_status, BASIC or PRO key without /usage', tools.check_api_status, {}, (r) => [
+  ...isOk(r, true),
+  ...(r.tier === 'BASIC' ? [] : [`tier should be BASIC, got ${r.tier}`]),
+  ...has(r, /So does a PRO key/, 'that a PRO key looks the same'),
+]);
+
+// A Pro subscription kept from 30 Dec 2026 still reads match events.
+reply = (path) =>
+  path.includes('/health')
+    ? HEALTH
+    : path.endsWith('/usage')
+      ? { status: 404, body: { error: 'not_found' } }
+      : path.includes('/analysis')
+        ? { status: 403, body: { error: 'upgrade_required', upgrade_tier: 'ultra' } }
+        : path.includes('/events')
+          ? { status: 200, body: { data: [], meta: { limit: 1, offset: 0, count: 0 } } }
+          : HISTORY_PAGE;
+await check('check_api_status, kept PRO key without /usage', tools.check_api_status, {}, (r) => [
+  ...isOk(r, true),
+  ...(r.tier === 'PRO' ? [] : [`tier should be PRO, got ${r.tier}`]),
+]);
+
 for (const answer of [{ raw: '<html>proxy</html>' }, { body: null }, { body: '<html>as a JSON string</html>' }]) {
   reply = (path) => (path.includes('/health') ? { status: 200, ...answer } : { status: 500, body: {} });
   await check(`check_api_status, health answers ${JSON.stringify(answer)}`, tools.check_api_status, {}, (r) => [
@@ -324,10 +385,17 @@ await check('403 that is not upgrade_required', live, {}, (r) => [
   ...has(r, /not a plan limit/, 'that it is not a plan limit'),
 ]);
 
-reply = () => ({ status: 403, body: { error: 'upgrade_required', free_history_taste: 'used' } });
+reply = () => ({ status: 403, body: { error: 'upgrade_required', free_history_taste: 'used', upgrade_tier: 'basic' } });
 await check('403 after the free history calls are spent', tools.get_recent_results, {}, (r) => [
   ...isOk(r, false),
   ...has(r, /BASIC plan/, 'BASIC'),
+  ...has(r, /20 free history calls/, 'the free allowance'),
+]);
+
+reply = () => ({ status: 403, body: { error: 'upgrade_required', free_history_taste: 'used' } });
+await check('403 after the free history calls are spent, no plan named', tools.get_recent_results, {}, (r) => [
+  ...isOk(r, false),
+  ...has(r, /requires a higher plan/, 'the neutral wording'),
   ...has(r, /20 free history calls/, 'the free allowance'),
 ]);
 
@@ -491,11 +559,19 @@ await check('blank resets_at stays a per-minute 429 and is retried', live, {}, (
 
 const stats = tools.player_stats;
 
-reply = () => ({ status: 403, body: { error: 'upgrade_required' } });
+reply = () => ({ status: 403, body: { error: 'upgrade_required', upgrade_tier: 'ultra' } });
 await check('player_stats plan gate (403)', stats, { player_id: 34 }, (r) => [
   ...isOk(r, false),
-  ...has(r, /requires the PRO plan/, 'the PRO plan'),
-  ...has(r, /player records/, 'player records under PRO in the plan list'),
+  ...has(r, /requires the ULTRA plan/, 'the ULTRA plan'),
+  ...has(r, /ULTRA adds match events, market prices, the rankings listing, player records/, 'player records under ULTRA in the plan list'),
+  ...has(r, /PRO is the BASIC data with 10,000 calls a day and 300 a minute/, 'PRO by its volume'),
+  ...has(r, /A Pro subscription that was active when the change took effect keeps these while it runs/, 'the kept Pro sentence'),
+]);
+
+reply = () => ({ status: 403, body: { error: 'upgrade_required' } });
+await check('player_stats plan gate (403), no plan named', stats, { player_id: 34 }, (r) => [
+  ...isOk(r, false),
+  ...has(r, /requires a higher plan/, 'the neutral wording'),
 ]);
 
 reply = () => ({ status: 404, body: { error: 'not_found' } });

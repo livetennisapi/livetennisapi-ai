@@ -88,10 +88,10 @@ const tools = {
 | `search_archive_players` | `searchArchivePlayers` | Archive bios: hand, date of birth, career-high rank | BASIC¹ |
 | `get_archive_career` | `getArchiveCareer` | Career W-L, titles and serve sums over the archive | BASIC¹ |
 | `get_h2h` | `getH2H` | All-time head-to-head across both eras | BASIC¹ |
-| `get_match_events` | `getMatchEvents` | Match timeline: breaks, games, momentum | PRO |
-| `get_match_odds` | `getMatchOdds` | Match-winner market: bid, ask, mid | PRO |
-| `get_rankings` | `getRankings` | The full published ranking table per system | PRO |
-| `player_stats` | `playerStats` | One player's W-L by surface, venue, level and season, set record, recent matches. Serve and return sums on ULTRA | PRO |
+| `get_match_events` | `getMatchEvents` | Match timeline: breaks, games, momentum | ULTRA² |
+| `get_match_odds` | `getMatchOdds` | Match-winner market: bid, ask, mid | ULTRA² |
+| `get_rankings` | `getRankings` | The full published ranking table per system | ULTRA² |
+| `player_stats` | `playerStats` | One player's W-L by surface, venue, level and season, set record, recent matches, serve and return sums | ULTRA² |
 | `get_match_analysis` | `getMatchAnalysis` | Model win probability and thesis | ULTRA |
 | `get_player_rankings` | `getPlayerRankings` | Point-in-time rankings for specific players | ULTRA |
 | `get_match_statistics` | `getMatchStatistics` | In-play stats, derived and measured | ULTRA |
@@ -99,11 +99,13 @@ const tools = {
 | `get_charting_match` | `getChartingMatch` | Every charting stat family for one match | ULTRA |
 
 ¹ Or any History plan. A History plan works even with a FREE core key.
+² ULTRA since 30 December 2026. A Pro subscription that was active when the change took effect keeps these while it runs.
 
 FREE has live and upcoming matches, scores, players, fixtures and tournaments. BASIC adds
-historical results, the results archive (1968 to 2022) and head-to-head. PRO adds match events,
-market prices, the rankings listing and player records. ULTRA adds model analysis, win probability, per-player
-as-of rankings, in-play statistics, shot-level charting and the live WebSocket feed.
+historical results, the results archive (1968 to 2022) and head-to-head. PRO is the BASIC data
+with 10,000 calls a day and 300 a minute. ULTRA adds match events, market prices, the rankings
+listing, player records and bulk history packages. It also adds model analysis, win probability,
+per-player as-of rankings, in-play statistics, shot-level charting and the live WebSocket feed.
 
 Prices are at https://livetennisapi.com/#pricing. `check_api_status` tells you which plan your
 key is on. Start there when another tool declines to return data.
@@ -117,8 +119,8 @@ key is on. Start there when another tool declines to return data.
 | PRO | 300 | 10,000 | $29.99/mo |
 | ULTRA | 600 | 500,000 | $99.99/mo |
 
-On a free key (100/day), poll no more often than every 15 minutes. An always-on dashboard needs
-BASIC or higher.
+On a free key (100/day), poll no more often than every 15 minutes. Live scores pushed to a site
+or app belong on ULTRA, which carries the live WebSocket feed.
 
 ## Errors are values
 

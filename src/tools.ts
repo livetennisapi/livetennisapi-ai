@@ -45,7 +45,7 @@ import {
 } from 'livetennisapi';
 import { z } from 'zod';
 
-export const VERSION = '1.3.3';
+export const VERSION = '1.3.4';
 
 /** Options accepted by `livetennisTools()` and by every individual tool factory. */
 export interface LiveTennisToolOptions {
@@ -233,6 +233,35 @@ const safeFetch: typeof fetch = async (input, init) => {
 const isPlanGate = (err: unknown): err is UpgradeRequired =>
   err instanceof UpgradeRequired && err.errorCode === 'upgrade_required';
 
+const PLAN_NAMES: ReadonlySet<string> = new Set(['FREE', 'BASIC', 'PRO', 'ULTRA']);
+
+/**
+ * The plan a refused call needs, as the 403 body names it in `upgrade_tier`,
+ * or null. The SDK's `requiredTier` is not used: livetennisapi 1.10.4 and
+ * earlier fill it from a path table that still puts match events, market
+ * prices, the rankings listing, player stats and bulk packages on PRO, which
+ * moved to ULTRA on 30 December 2026. A body that names no plan gets "a
+ * higher plan", never a guess from the path.
+ */
+function namedPlan(err: UpgradeRequired): string | null {
+  const body = err.body && typeof err.body === 'object' ? (err.body as Record<string, unknown>) : {};
+  const named = body.upgrade_tier;
+  const plan = typeof named === 'string' ? named.trim().toUpperCase() : '';
+  return PLAN_NAMES.has(plan) ? plan : null;
+}
+
+/** What each plan reads, for the upgrade message and `check_api_status`. */
+const PLAN_LIST =
+  'Plans: FREE has live and upcoming matches, scores, players, fixtures and tournaments. ' +
+  'BASIC adds historical results, the results archive (1968 to 2022) and head-to-head. ' +
+  'PRO is the BASIC data with 10,000 calls a day and 300 a minute. ' +
+  'ULTRA adds match events, market prices, the rankings listing, player records and bulk history packages. ' +
+  'It also adds model analysis, win probability, per-player as-of rankings, in-play statistics, ' +
+  'shot-level charting and the live WebSocket feed. ' +
+  'Match events, market prices, the rankings listing, player records and bulk history packages moved ' +
+  'from PRO to ULTRA on 30 December 2026. ' +
+  'A Pro subscription that was active when the change took effect keeps these while it runs.';
+
 /**
  * Turn anything a client call can throw into the message a tool returns.
  *
@@ -257,16 +286,13 @@ function describeFailure(err: unknown, apiKey: string): string {
       body.free_history_taste === 'used'
         ? ' This API key has already used its 20 free history calls for this calendar month.'
         : '';
-    const needs = err.requiredTier ? `the ${err.requiredTier} plan` : 'a higher plan';
+    const plan = namedPlan(err);
+    const needs = plan ? `the ${plan} plan` : 'a higher plan';
     return (
       `This data requires ${needs}, and the configured API key is on a lower tier.${taste} ` +
       `Nothing is wrong with the API key. The current plan does not ` +
       `include this endpoint. Upgrade at https://livetennisapi.com/#pricing\n\n` +
-      `Plans: FREE has live and upcoming matches, scores, players, fixtures and tournaments. ` +
-      `BASIC adds historical results, the results archive (1968 to 2022) and head-to-head. ` +
-      `PRO adds match events, market prices, the rankings listing and player records. ` +
-      `ULTRA adds model analysis, win probability, per-player as-of rankings, in-play statistics, ` +
-      `shot-level charting and the live WebSocket feed.`
+      PLAN_LIST
     );
   }
   if (err instanceof Unauthorized) {
@@ -924,7 +950,7 @@ const MatchOutput = outputOf({
       prices: z.array(PriceOut).describe('Current prices per player.'),
     })
     .optional()
-    .describe('Match-winner market. Requires the PRO plan, absent otherwise.'),
+    .describe('Match-winner market. Requires the ULTRA plan, absent otherwise.'),
   analysis: z
     .object({
       win_probability_p1: z.number().nullable().describe('Model probability player 1 wins, 0-1.'),
@@ -1315,7 +1341,7 @@ export const defineGetMatch = (ctx: Context) =>
   tool({
     description:
       'Full detail for one match by id: players, score, surface, round and status. Includes market ' +
-      'prices on PRO and model analysis on ULTRA. Works on the FREE plan (no card needed).',
+      'prices and model analysis on ULTRA. Works on the FREE plan (no card needed).',
     inputSchema: z.object({ match_id: matchIdField }),
     outputSchema: MatchOutput,
     execute: ({ match_id }): Promise<z.infer<typeof MatchOutput>> =>
@@ -1875,12 +1901,12 @@ export const defineGetH2H = (ctx: Context) =>
       }),
   });
 
-// -- PRO --
+// -- ULTRA since 30 December 2026, PRO before (see PLAN_LIST) --
 
 export const defineGetMatchEvents = (ctx: Context) =>
   tool({
     description:
-      'Timeline of events for a match: breaks, games won, sets won, momentum runs. Requires the PRO ' +
+      'Timeline of events for a match: breaks, games won, sets won, momentum runs. Requires the ULTRA ' +
       'plan.',
     inputSchema: z.object({ match_id: matchIdField, limit: limitField(200, 30, 'events') }),
     outputSchema: MatchEventsOutput,
@@ -1904,7 +1930,7 @@ export const defineGetMatchOdds = (ctx: Context) =>
   tool({
     description:
       'Match-winner market prices for a match: implied probability per player, with bid, ask and ' +
-      'mid. Requires the PRO plan. Match rows carry has_market, so check it first. A match with no ' +
+      'mid. Requires the ULTRA plan. Match rows carry has_market, so check it first. A match with no ' +
       'market mapped has no prices to return.',
     inputSchema: z.object({ match_id: matchIdField, limit: limitField(200, 10, 'price points') }),
     outputSchema: MatchOddsOutput,
@@ -1950,7 +1976,7 @@ export const defineGetRankings = (ctx: Context) =>
       'before as_of. Rows carry player_name as published and a null player_id for players outside ' +
       'our roster, so the table has no silent holes. ATP/WTA history runs deep. The ITF circuits ' +
       'begin 2026-07-29. For point-in-time records of SPECIFIC players use get_player_rankings. ' +
-      'Requires the PRO plan.',
+      'Requires the ULTRA plan.',
     inputSchema: z.object({
       system: z
         .enum(['atp', 'wta', 'itf_jt', 'itf_mt', 'itf_wt'])
@@ -1994,7 +2020,7 @@ export const definePlayerStats = (ctx: Context) =>
       'comebacks, withdrawals and the last N matches. Every count carries its sample size, and a ' +
       'percentage on an empty sample is null, never 0. On ULTRA it adds serve_return: measured serve ' +
       'and return statistics summed over the window. Singles only, so a doubles-team id is refused. ' +
-      'For 1968 to 2022 use get_archive_career. Requires the PRO plan (serve_return requires ULTRA).',
+      'For 1968 to 2022 use get_archive_career. Requires the ULTRA plan.',
     inputSchema: z.object({
       player_id: z.number().int().describe('Player id, as returned by search_players.'),
       from: z
@@ -2489,11 +2515,7 @@ async function checkStatus(ctx: Context): Promise<z.infer<typeof ApiStatusOutput
     ...base,
     tier: null,
   };
-  const plans =
-    '\n\nFREE  = live & upcoming matches, scores, players, fixtures, tournaments\n' +
-    'BASIC = + historical results, the results archive (1968 to 2022), head-to-head\n' +
-    'PRO   = + match events, market prices, rankings listing, player records\n' +
-    'ULTRA = + model analysis, win probability, as-of rankings, match statistics, charting, live feed';
+  const plans = `\n\n${PLAN_LIST}`;
 
   // GET /usage names the plan outright and does not count against the quota.
   // The livetennisapi client has no method for it, so it is one plain fetch
@@ -2534,7 +2556,9 @@ async function checkStatus(ctx: Context): Promise<z.infer<typeof ApiStatusOutput
     // A FREE key cannot hold PRO/ULTRA, so skip the climb entirely.
     if (tier !== 'FREE' && id != null) {
       // NotFound means the call was allowed but that match has no data, so
-      // it is evidence of entitlement, not of a missing plan.
+      // it is evidence of entitlement, not of a missing plan. Since 30 Dec
+      // 2026 match events are ULTRA. Only a Pro subscription kept from that
+      // day still reads them, so a newer PRO key shows as BASIC here.
       try {
         await ctx.client.listMatchEvents(id, { limit: 1 });
         tier = 'PRO';
@@ -2554,9 +2578,11 @@ async function checkStatus(ctx: Context): Promise<z.infer<typeof ApiStatusOutput
     }
     // A FREE key may spend 20 history calls a month, served exactly like an
     // entitled call, so a history answer alone cannot tell BASIC from FREE.
+    // PRO reads the BASIC data with a larger quota, so no read tells them apart either.
     const caveat =
       tier === 'BASIC'
-        ? ' A FREE API key that still has free history calls this month looks the same to this check.'
+        ? ' A FREE API key that still has free history calls this month looks the same to this check.' +
+          ' So does a PRO key, which reads the same data as BASIC with a larger quota.'
         : '';
     return {
       ok: true,
