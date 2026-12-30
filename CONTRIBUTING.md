@@ -28,6 +28,17 @@ All three suites run offline:
 npm run typecheck && npm test && npm run build
 ```
 
+## Releasing
+
+A maintainer publishes each release to npm by hand for now. The npm trusted
+publisher for this package isn't set up yet, so the publish workflow can't log
+in to npm.
+
+Once the trusted publisher names `.github/workflows/publish.yml`, start that
+workflow by hand (Actions, publish, Run workflow). It tests, builds and
+publishes with provenance. It skips a version that is already on npm. After
+its first green publish, the GitHub release trigger can come back.
+
 ## Design rules
 
 Three constraints are not up for negotiation:
