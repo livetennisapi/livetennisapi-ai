@@ -5,6 +5,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.5] (2027-01-02)
+
+### Changed
+- A maintainer now starts the publish workflow by hand. It uses OIDC to publish with provenance
+  without a stored token. The 25 tools work as before.
+
 ## [1.3.4] (2026-12-30)
 
 ### Changed
